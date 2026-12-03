@@ -2,11 +2,8 @@ package com.yasmin.inscricao_eventos.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 
-@Entity 
+@Entity
 @Table(name = "evento")
 public class Evento {
 
@@ -14,31 +11,52 @@ public class Evento {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @ManyToOne
-    @JoinColumn(name = "organizador_id")
+    /** Quem criou o evento; aparece publicamente como organizador. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "organizador_id", nullable = false)
     private Usuario organizador;
 
-    @NotBlank(message = "Título é obrigatório")
-    @Column(name = "titulo")
+    @Column(name = "slug", nullable = false, unique = true)
+    private String slug;
+
+    @Column(name = "titulo", nullable = false)
     private String titulo;
 
     @Column(name = "descricao")
     private String descricao;
 
-    @NotNull(message = "Data do evento é obrigatória")
-    @Column(name = "data_evento")
-    private LocalDateTime dataEvento;
+    @Column(name = "data_inicio", nullable = false)
+    private LocalDateTime dataInicio;
 
-    @NotNull(message = "Vagas totais é obrigatório")
-    @Positive(message = "Vagas totais deve ser maior que zero")
-    @Column(name = "vagas_totais")
+    @Column(name = "data_fim", nullable = false)
+    private LocalDateTime dataFim;
+
+    @Column(name = "local_nome")
+    private String localNome;
+
+    @Column(name = "local_endereco")
+    private String localEndereco;
+
+    @Column(name = "capa_url")
+    private String capaUrl;
+
+    @Column(name = "cor_destaque")
+    private String corDestaque;
+
+    @Column(name = "inscricoes_inicio")
+    private LocalDateTime inscricoesInicio;
+
+    @Column(name = "inscricoes_fim")
+    private LocalDateTime inscricoesFim;
+
+    @Column(name = "vagas_totais", nullable = false)
     private Integer vagasTotais;
 
-    @Column(name = "vagas_ocupadas")
-    private Integer vagasOcupadas;
+    @Column(name = "vagas_ocupadas", nullable = false)
+    private Integer vagasOcupadas = 0;
 
-    @Column(name = "status")
-    private String status;
+    @Column(name = "cancelado_em")
+    private LocalDateTime canceladoEm;
 
     @Column(name = "criado_em")
     private LocalDateTime criadoEm;
@@ -49,97 +67,65 @@ public class Evento {
     @PrePersist
     protected void aoCriar() {
         this.criadoEm = LocalDateTime.now();
-        this.atualizadoEm = LocalDateTime.now();
-        if (this.status == null) {
-            this.status = "aberto";
-    }
+        this.atualizadoEm = this.criadoEm;
         if (this.vagasOcupadas == null) {
             this.vagasOcupadas = 0;
+        }
     }
-}
 
     @PreUpdate
     protected void aoAtualizar() {
         this.atualizadoEm = LocalDateTime.now();
-}
-
-    public Integer getId() {
-        return id;
     }
 
-    public void setId(Integer id) {
-        this.id = id;
+    /** O status não é guardado: é derivado do cancelamento, das datas e das vagas. */
+    public StatusEvento calcularStatus(LocalDateTime agora) {
+        if (canceladoEm != null) return StatusEvento.CANCELADO;
+        if (agora.isAfter(dataFim)) return StatusEvento.ENCERRADO;
+        if (!agora.isBefore(dataInicio)) return StatusEvento.EM_ANDAMENTO;
+        if (inscricoesInicio != null && agora.isBefore(inscricoesInicio)) return StatusEvento.INSCRICOES_EM_BREVE;
+        if (inscricoesFim != null && agora.isAfter(inscricoesFim)) return StatusEvento.INSCRICOES_ENCERRADAS;
+        if (vagasOcupadas >= vagasTotais) return StatusEvento.ESGOTADO;
+        return StatusEvento.ABERTO;
     }
 
-    public Usuario getOrganizador() {
-        return organizador;
+    public int getVagasDisponiveis() {
+        return Math.max(0, vagasTotais - vagasOcupadas);
     }
 
-    public void setOrganizador(Usuario organizador) {
-        this.organizador = organizador;
-    }
+    public boolean isCancelado() { return canceladoEm != null; }
 
-    public String getTitulo() {
-        return titulo;
-    }
-
-    public void setTitulo(String titulo) {
-        this.titulo = titulo;
-    }
-
-    public String getDescricao() {
-        return descricao;
-    }
-
-    public void setDescricao(String descricao) {
-        this.descricao = descricao;
-    }
-
-    public LocalDateTime getDataEvento() {
-        return dataEvento;
-    }
-
-    public void setDataEvento(LocalDateTime dataEvento) {
-        this.dataEvento = dataEvento;
-    }
-
-    public Integer getVagasTotais() {
-        return vagasTotais;
-    }
-
-    public void setVagasTotais(Integer vagasTotais) {
-        this.vagasTotais = vagasTotais;
-    }
-
-    public Integer getVagasOcupadas() {
-        return vagasOcupadas;
-    }
-
-    public void setVagasOcupadas(Integer vagasOcupadas) {
-        this.vagasOcupadas = vagasOcupadas;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public LocalDateTime getCriadoEm() {
-        return criadoEm;
-    }
-
-    public void setCriadoEm(LocalDateTime criadoEm) {
-        this.criadoEm = criadoEm;
-    }
-
-    public LocalDateTime getAtualizadoEm() {
-        return atualizadoEm;
-    }
-
-    public void setAtualizadoEm(LocalDateTime atualizadoEm) {
-        this.atualizadoEm = atualizadoEm;
-    }
+    public Integer getId() { return id; }
+    public Usuario getOrganizador() { return organizador; }
+    public void setOrganizador(Usuario organizador) { this.organizador = organizador; }
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
+    public String getTitulo() { return titulo; }
+    public void setTitulo(String titulo) { this.titulo = titulo; }
+    public String getDescricao() { return descricao; }
+    public void setDescricao(String descricao) { this.descricao = descricao; }
+    public LocalDateTime getDataInicio() { return dataInicio; }
+    public void setDataInicio(LocalDateTime dataInicio) { this.dataInicio = dataInicio; }
+    public LocalDateTime getDataFim() { return dataFim; }
+    public void setDataFim(LocalDateTime dataFim) { this.dataFim = dataFim; }
+    public String getLocalNome() { return localNome; }
+    public void setLocalNome(String localNome) { this.localNome = localNome; }
+    public String getLocalEndereco() { return localEndereco; }
+    public void setLocalEndereco(String localEndereco) { this.localEndereco = localEndereco; }
+    public String getCapaUrl() { return capaUrl; }
+    public void setCapaUrl(String capaUrl) { this.capaUrl = capaUrl; }
+    public String getCorDestaque() { return corDestaque; }
+    public void setCorDestaque(String corDestaque) { this.corDestaque = corDestaque; }
+    public LocalDateTime getInscricoesInicio() { return inscricoesInicio; }
+    public void setInscricoesInicio(LocalDateTime inscricoesInicio) { this.inscricoesInicio = inscricoesInicio; }
+    public LocalDateTime getInscricoesFim() { return inscricoesFim; }
+    public void setInscricoesFim(LocalDateTime inscricoesFim) { this.inscricoesFim = inscricoesFim; }
+    public Integer getVagasTotais() { return vagasTotais; }
+    public void setVagasTotais(Integer vagasTotais) { this.vagasTotais = vagasTotais; }
+    public Integer getVagasOcupadas() { return vagasOcupadas; }
+    public void setVagasOcupadas(Integer vagasOcupadas) { this.vagasOcupadas = vagasOcupadas; }
+    public LocalDateTime getCanceladoEm() { return canceladoEm; }
+    public void setCanceladoEm(LocalDateTime canceladoEm) { this.canceladoEm = canceladoEm; }
+    public LocalDateTime getCriadoEm() { return criadoEm; }
+    public LocalDateTime getAtualizadoEm() { return atualizadoEm; }
 }

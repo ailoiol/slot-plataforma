@@ -2,6 +2,7 @@ package com.yasmin.inscricao_eventos.model;
 
 import jakarta.persistence.*;
 
+/** Pergunta extra que o evento faz na inscrição. */
 @Entity
 @Table(name = "criterio_personalizado")
 public class CriterioPersonalizado {
@@ -10,46 +11,21 @@ public class CriterioPersonalizado {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @ManyToOne
-    @JoinColumn(name = "evento_id")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "evento_id", nullable = false)
     private Evento evento;
 
-    @Column(name = "campo")
+    @Column(name = "campo", nullable = false)
     private String campo;
 
-    @Column(name = "obrigatorio")
-    private Boolean obrigatorio;
+    @Column(name = "obrigatorio", nullable = false)
+    private boolean obrigatorio;
 
-    public Integer getId() {
-        return id;
-    }
-
-    public void setId(Integer id) {
-        this.id = id;
-    }
-
-    public Evento getEvento() {
-        return evento;
-    }
-
-    public void setEvento(Evento evento) {
-        this.evento = evento;
-    }
-
-    public String getCampo() {
-        return campo;
-    }
-
-    public void setCampo(String campo) {
-        this.campo = campo;
-    }
-
-    public Boolean getObrigatorio() {
-        return obrigatorio;
-    }
-
-    public void setObrigatorio(Boolean obrigatorio) {
-        this.obrigatorio = obrigatorio;
-    }
-
+    public Integer getId() { return id; }
+    public Evento getEvento() { return evento; }
+    public void setEvento(Evento evento) { this.evento = evento; }
+    public String getCampo() { return campo; }
+    public void setCampo(String campo) { this.campo = campo; }
+    public boolean isObrigatorio() { return obrigatorio; }
+    public void setObrigatorio(boolean obrigatorio) { this.obrigatorio = obrigatorio; }
 }

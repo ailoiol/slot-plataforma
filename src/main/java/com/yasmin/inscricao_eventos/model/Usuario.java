@@ -1,9 +1,6 @@
 package com.yasmin.inscricao_eventos.model;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-
 import java.time.LocalDateTime;
 
 @Entity
@@ -14,30 +11,24 @@ public class Usuario {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @NotBlank(message = "Nome é obrigatório")
-    @Column(name = "nome")
+    @Column(name = "nome", nullable = false)
     private String nome;
 
-    @NotBlank(message = "CPF é obrigatório")
-    @Column(name = "cpf")
+    @Column(name = "cpf", nullable = false)
     private String cpf;
 
-    @NotBlank(message = "Telefone é obrigatório")
-    @Column(name = "telefone")
+    @Column(name = "telefone", nullable = false)
     private String telefone;
 
-    @Email(message = "Email inválido")
-    @NotBlank(message = "Email é obrigatório")
-    @Column(name = "email")
+    @Column(name = "email", nullable = false)
     private String email;
 
-    @NotBlank(message = "Senha é obrigatória")
-    @Column(name = "senha_hash")
+    @Column(name = "senha_hash", nullable = false)
     private String senhaHash;
 
-    @NotBlank(message = "Tipo é obrigatório")
-    @Column(name = "tipo")
-    private String tipo;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "papel", nullable = false)
+    private PapelUsuario papel = PapelUsuario.PARTICIPANTE;
 
     @Column(name = "perfil_completo")
     private boolean perfilCompleto;
@@ -51,7 +42,7 @@ public class Usuario {
     @PrePersist
     protected void aoCriar() {
         this.criadoEm = LocalDateTime.now();
-        this.atualizadoEm = LocalDateTime.now();
+        this.atualizadoEm = this.criadoEm;
     }
 
     @PreUpdate
@@ -59,83 +50,24 @@ public class Usuario {
         this.atualizadoEm = LocalDateTime.now();
     }
 
-    public Integer getId() {
-        return id;
-    }
+    public boolean isAdmin() { return papel == PapelUsuario.ADMIN; }
 
-    public void setId(Integer id) {
-        this.id = id;
-    }
-
-    public String getNome() {
-        return nome;
-    }
-
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
-
-    public String getCpf() {
-        return cpf;
-    }
-
-    public void setCpf(String cpf) {
-        this.cpf = cpf;
-    }
-
-    public String getTelefone() {
-        return telefone;
-    }
-
-    public void setTelefone(String telefone) {
-        this.telefone = telefone;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getSenhaHash() {
-        return senhaHash;
-    }
-
-    public void setSenhaHash(String senhaHash) {
-        this.senhaHash = senhaHash;
-    }
-
-    public String getTipo() {
-        return tipo;
-    }
-
-    public void setTipo(String tipo) {
-        this.tipo = tipo;
-    }
-
-    public boolean isPerfilCompleto() {
-        return perfilCompleto;
-    }
-
-    public void setPerfilCompleto(boolean perfilCompleto) {
-        this.perfilCompleto = perfilCompleto;
-    }
-
-    public LocalDateTime getCriadoEm() {
-        return criadoEm;
-    }
-
-    public void setCriadoEm(LocalDateTime criadoEm) {
-        this.criadoEm = criadoEm;
-    }
-
-    public LocalDateTime getAtualizadoEm() {
-        return atualizadoEm;
-    }
-
-    public void setAtualizadoEm(LocalDateTime atualizadoEm) {
-        this.atualizadoEm = atualizadoEm;
-    }
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
+    public String getCpf() { return cpf; }
+    public void setCpf(String cpf) { this.cpf = cpf; }
+    public String getTelefone() { return telefone; }
+    public void setTelefone(String telefone) { this.telefone = telefone; }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+    public String getSenhaHash() { return senhaHash; }
+    public void setSenhaHash(String senhaHash) { this.senhaHash = senhaHash; }
+    public PapelUsuario getPapel() { return papel; }
+    public void setPapel(PapelUsuario papel) { this.papel = papel; }
+    public boolean isPerfilCompleto() { return perfilCompleto; }
+    public void setPerfilCompleto(boolean perfilCompleto) { this.perfilCompleto = perfilCompleto; }
+    public LocalDateTime getCriadoEm() { return criadoEm; }
+    public LocalDateTime getAtualizadoEm() { return atualizadoEm; }
 }

@@ -1,47 +1,22 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Usuario } from "../types";
+import type { StatusEvento } from "../types";
+import { ROTULO_STATUS } from "../lib/formato";
+import { tokenAtual } from "../lib/sessao";
+import { Botao } from "./ui";
 
-export default function BotaoInscrever({
-  eventoId,
-  aberto,
-}: {
-  eventoId: number;
-  aberto: boolean;
-}) {
+export default function BotaoInscrever({ slug, aberto, status }: { slug: string; aberto: boolean; status: StatusEvento }) {
   const router = useRouter();
-  const [aviso, setAviso] = useState("");
 
-  function handleClick() {
-    const salvo = localStorage.getItem("usuario");
-
-    if (!salvo) {
-      router.push("/login");
-      return;
-    }
-
-    const usuario: Usuario = JSON.parse(salvo);
-
-    if (usuario.tipo === "organizador") {
-      setAviso("Contas de organizador não podem se inscrever em eventos.");
-      return;
-    }
-
-    router.push(`/eventos/${eventoId}/inscricao`);
+  function inscrever() {
+    const destino = `/eventos/${slug}/inscricao`;
+    router.push(tokenAtual() ? destino : `/login?voltar=${encodeURIComponent(destino)}`);
   }
 
   return (
-    <div className="mt-6">
-      <button
-        onClick={handleClick}
-        disabled={!aberto}
-        className="rounded bg-blue-600 px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {aberto ? "Inscrever-se" : "Inscrições encerradas"}
-      </button>
-      {aviso && <p className="mt-2 text-red-600">{aviso}</p>}
-    </div>
+    <Botao largo onClick={inscrever} disabled={!aberto} className="min-h-13 text-[18px]">
+      {aberto ? "Fazer inscrição" : ROTULO_STATUS[status]}
+    </Botao>
   );
 }

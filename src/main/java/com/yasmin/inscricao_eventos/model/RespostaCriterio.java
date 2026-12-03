@@ -10,23 +10,27 @@ public class RespostaCriterio {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @ManyToOne
-    @JoinColumn(name = "inscricao_id")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "inscricao_id", nullable = false)
     private Inscricao inscricao;
 
-    @ManyToOne
-    @JoinColumn(name = "criterio_personalizado_id")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "criterio_personalizado_id", nullable = false)
     private CriterioPersonalizado criterioPersonalizado;
 
-    @Column(name = "valor")
+    @Column(name = "valor", nullable = false)
     private String valor;
 
+    protected RespostaCriterio() {}
+
+    public RespostaCriterio(Inscricao inscricao, CriterioPersonalizado criterio, String valor) {
+        this.inscricao = inscricao;
+        this.criterioPersonalizado = criterio;
+        this.valor = valor;
+    }
+
     public Integer getId() { return id; }
-    public void setId(Integer id) { this.id = id; }
     public Inscricao getInscricao() { return inscricao; }
-    public void setInscricao(Inscricao inscricao) { this.inscricao = inscricao; }
     public CriterioPersonalizado getCriterioPersonalizado() { return criterioPersonalizado; }
-    public void setCriterioPersonalizado(CriterioPersonalizado criterioPersonalizado) { this.criterioPersonalizado = criterioPersonalizado; }
     public String getValor() { return valor; }
-    public void setValor(String valor) { this.valor = valor; }
 }

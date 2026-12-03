@@ -1,11 +1,8 @@
 package com.yasmin.inscricao_eventos.dto;
 
-public class LoginRequest {
-    private String email;
-    private String senha;
+import jakarta.validation.constraints.NotBlank;
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
-    public String getSenha() { return senha; }
-    public void setSenha(String senha) { this.senha = senha; }
-}
+public record LoginRequest(
+    @NotBlank(message = "Informe o email") String email,
+    @NotBlank(message = "Informe a senha") String senha
+) {}

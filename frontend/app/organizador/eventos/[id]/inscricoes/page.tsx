@@ -2,153 +2,220 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import type {
-  Criterio,
-  Evento,
-  Inscricao,
-  RespostaCriterio,
-  Usuario,
-} from "../../../../types";
+import { useParams } from "next/navigation";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
+import type { Criterio, Evento, Inscrito, Pagina as PaginaApi } from "../../../../types";
+import { api, baixar, mensagemDe } from "../../../../lib/api";
+import { periodoCurto, plural } from "../../../../lib/formato";
+import { tokenAtual } from "../../../../lib/sessao";
+import { useExigirLogin } from "../../../../lib/useAreaDoOrganizador";
+import MenuDoEvento from "../../../../components/MenuDoEvento";
+import { Aviso, Botao, Carregando, estiloEntrada, estiloSelecaoCompacta, LinkVoltar, Pagina, Selo, TituloPagina, Vazio } from "../../../../components/ui";
+
+type Ordem = "nome" | "cpf" | "criadoEm" | "status";
+const POR_PAGINA = 50;
 
 export default function InscritosPage() {
-  const router = useRouter();
-  const params = useParams<{ id: string }>();
-  const eventoId = Number(params.id);
+  const { id } = useParams<{ id: string }>();
+  const eventoId = Number(id);
+  useExigirLogin(`/organizador/eventos/${eventoId}/inscricoes`);
 
   const [evento, setEvento] = useState<Evento | null>(null);
-  const [inscricoes, setInscricoes] = useState<Inscricao[]>([]);
   const [criterios, setCriterios] = useState<Criterio[]>([]);
-  const [respostas, setRespostas] = useState<RespostaCriterio[]>([]);
+  const [dados, setDados] = useState<PaginaApi<Inscrito> | null>(null);
+  const [busca, setBusca] = useState("");
+  const [buscaAplicada, setBuscaAplicada] = useState("");
+  const [status, setStatus] = useState("");
+  const [ordenar, setOrdenar] = useState<Ordem>("nome");
+  const [direcao, setDirecao] = useState<"asc" | "desc">("asc");
+  const [pagina, setPagina] = useState(0);
+  const [carregadoPara, setCarregadoPara] = useState("");
+  const [exportando, setExportando] = useState<"" | "csv" | "xlsx">("");
+  const [erro, setErro] = useState("");
 
   useEffect(() => {
-    async function carregar() {
-      const salvo = localStorage.getItem("usuario");
-      if (!salvo) {
-        router.push("/login");
-        return;
-      }
-      const logado: Usuario = JSON.parse(salvo);
-      if (logado.tipo !== "organizador") {
-        router.push("/eventos");
-        return;
-      }
+    if (!tokenAtual()) return;
+    Promise.all([api<Evento>(`/eventos/${eventoId}`), api<Criterio[]>(`/eventos/${eventoId}/criterios`)])
+      .then(([e, c]) => {
+        setEvento(e);
+        setCriterios(c);
+      })
+      .catch((e) => setErro(mensagemDe(e)));
+  }, [eventoId]);
 
-      const respostaEvento = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/eventos/${eventoId}`,
-      );
-      if (!respostaEvento.ok) {
-        router.push("/organizador/eventos");
-        return;
-      }
-      const dadosEvento: Evento = await respostaEvento.json();
+  // A busca só vai ao servidor depois que a pessoa para de digitar.
+  useEffect(() => {
+    const espera = setTimeout(() => {
+      setBuscaAplicada(busca.trim());
+      setPagina(0);
+    }, 350);
+    return () => clearTimeout(espera);
+  }, [busca]);
 
-      if (dadosEvento.organizador.id !== logado.id) {
-        router.push("/organizador/eventos");
-        return;
-      }
+  const filtros = new URLSearchParams({ ordenar, direcao, ...(buscaAplicada && { busca: buscaAplicada }), ...(status && { status }) });
 
-      const [respInscricoes, respCriterios, respRespostas] = await Promise.all([
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/inscricoes?eventoId=${eventoId}`,
-        ),
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/criterios-personalizados?eventoId=${eventoId}`,
-        ),
-        fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/respostas-criterio?eventoId=${eventoId}`,
-        ),
-      ]);
+  const consulta = new URLSearchParams({ ordenar, direcao, pagina: String(pagina), tamanho: String(POR_PAGINA) });
+  if (buscaAplicada) consulta.set("busca", buscaAplicada);
+  if (status) consulta.set("status", status);
+  const chaveConsulta = consulta.toString();
+  const carregando = carregadoPara !== chaveConsulta;
 
-      if (respInscricoes.ok) setInscricoes(await respInscricoes.json());
-      if (respCriterios.ok) setCriterios(await respCriterios.json());
-      if (respRespostas.ok) setRespostas(await respRespostas.json());
+  useEffect(() => {
+    if (!tokenAtual()) return;
+    let ativo = true;
+    api<PaginaApi<Inscrito>>(`/eventos/${eventoId}/inscricoes?${chaveConsulta}`)
+      .then((d) => ativo && setDados(d))
+      .catch((e) => ativo && setErro(mensagemDe(e)))
+      .finally(() => ativo && setCarregadoPara(chaveConsulta));
+    return () => {
+      ativo = false;
+    };
+  }, [eventoId, chaveConsulta]);
 
-      setEvento(dadosEvento);
+  function ordenarPor(coluna: Ordem) {
+    if (coluna === ordenar) setDirecao(direcao === "asc" ? "desc" : "asc");
+    else {
+      setOrdenar(coluna);
+      setDirecao("asc");
     }
-    carregar();
-  }, [router, eventoId]);
-
-  function valorDaResposta(inscricaoId: number, criterioId: number) {
-    const resposta = respostas.find(
-      (r) =>
-        r.inscricaoId === inscricaoId &&
-        r.criterioPersonalizadoId === criterioId,
-    );
-    return resposta?.valor ?? "—";
+    setPagina(0);
   }
 
+  async function exportar(formato: "csv" | "xlsx") {
+    setErro("");
+    setExportando(formato);
+    try {
+      await baixar(`/eventos/${eventoId}/inscricoes/exportar?formato=${formato}&${filtros}`, `inscritos.${formato}`);
+    } catch (e) {
+      setErro(mensagemDe(e));
+    } finally {
+      setExportando("");
+    }
+  }
+
+  if (!evento && !erro) return <Carregando texto="Carregando inscritos..." />;
   if (!evento) {
     return (
-      <main className="p-8">
-        <p>Carregando...</p>
-      </main>
+      <Pagina>
+        <Aviso titulo="Não foi possível abrir a lista">{erro}</Aviso>
+        <div className="mt-4"><LinkVoltar href="/organizador/eventos">Equipe</LinkVoltar></div>
+      </Pagina>
     );
   }
 
-  const ativas = inscricoes.filter((i) => i.status === "ativa").length;
-
   return (
-    <main className="p-8">
-      <Link href="/organizador/eventos" className="underline">
-        ← Meus eventos
-      </Link>
+    <Pagina>
+      <LinkVoltar href="/organizador/eventos">Equipe</LinkVoltar>
+      <div className="mt-3">
+        <TituloPagina descricao={`${periodoCurto(evento)} · ${plural(evento.vagasOcupadas, "inscrição ativa", "inscrições ativas")} de ${plural(evento.vagasTotais, "vaga", "vagas")}`}>
+          {evento.titulo}
+        </TituloPagina>
+      </div>
+      <MenuDoEvento eventoId={eventoId} slug={evento.slug} />
 
-      <h1 className="mt-4 text-3xl font-bold">Inscritos: {evento.titulo}</h1>
-      <p className="mt-2">
-        Inscrições ativas: {ativas} (vagas ocupadas: {evento.vagasOcupadas}/
-        {evento.vagasTotais})
-      </p>
+      {erro && <div className="mb-4"><Aviso>{erro}</Aviso></div>}
 
-      {inscricoes.length === 0 ? (
-        <p className="mt-6">Nenhuma inscrição neste evento ainda.</p>
-      ) : (
-        <div className="mt-6 overflow-x-auto">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b">
-                <th className="p-2">Participante</th>
-                <th className="p-2">CPF</th>
-                <th className="p-2">Telefone</th>
-                {criterios.map((criterio) => (
-                  <th key={criterio.id} className="p-2">
-                    {criterio.campo}
-                  </th>
-                ))}
-                <th className="p-2">Conta responsável</th>
-                <th className="p-2">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {inscricoes.map((inscricao) => (
-                <tr
-                  key={inscricao.id}
-                  className={
-                    inscricao.status === "cancelada"
-                      ? "border-b text-gray-500"
-                      : "border-b"
-                  }
-                >
-                  <td className="p-2">
-                    {inscricao.nomeParticipante || "Sem nome"}
-                  </td>
-                  <td className="p-2">{inscricao.cpfParticipante || "—"}</td>
-                  <td className="p-2">
-                    {inscricao.telefoneParticipante || "—"}
-                  </td>
-                  {criterios.map((criterio) => (
-                    <td key={criterio.id} className="p-2">
-                      {valorDaResposta(inscricao.id, criterio.id)}
-                    </td>
-                  ))}
-                  <td className="p-2">{inscricao.usuario.nome}</td>
-                  <td className="p-2">{inscricao.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="relative w-full max-w-md">
+          <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-tinta-3" />
+          <input type="search" aria-label="Buscar inscrito" placeholder="Buscar por nome, CPF ou email" className={`${estiloEntrada} pl-11`}
+            value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
+        <select aria-label="Situação" className={estiloSelecaoCompacta} value={status}
+          onChange={(e) => { setStatus(e.target.value); setPagina(0); }}>
+          <option value="">Todas as situações</option>
+          <option value="ativa">Confirmadas</option>
+          <option value="cancelada">Canceladas</option>
+        </select>
+        <div className="ml-auto flex gap-2">
+          <Botao variante="secundario" carregando={exportando === "csv"} onClick={() => exportar("csv")}>
+            <Download aria-hidden className="size-5" /> CSV
+          </Botao>
+          <Botao variante="secundario" carregando={exportando === "xlsx"} onClick={() => exportar("xlsx")}>
+            <Download aria-hidden className="size-5" /> Excel
+          </Botao>
+        </div>
+      </div>
+
+      {dados && dados.total === 0 && !buscaAplicada && !status ? (
+        <Vazio titulo="Nenhuma inscrição ainda">
+          Compartilhe a página do evento: <Link href={`/eventos/${evento.slug}`} className="font-bold text-tinta">/eventos/{evento.slug}</Link>
+        </Vazio>
+      ) : (
+        <>
+          <p className="mb-2 text-[15px] text-tinta-2" aria-live="polite">
+            {dados ? plural(dados.total, "inscrição encontrada", "inscrições encontradas") : " "}
+            {" · a exportação usa os mesmos filtros"}
+          </p>
+          <div className={`overflow-x-auto rounded-cracha bg-cracha shadow-leve ${carregando ? "opacity-60" : ""}`} aria-busy={carregando}>
+            <table className="w-full border-collapse text-left text-[16px]">
+              <thead>
+                <tr className="border-b border-linha text-[14px] text-tinta-2">
+                  <Cabecalho coluna="nome" ordenar={ordenar} direcao={direcao} onOrdenar={ordenarPor}>Participante</Cabecalho>
+                  <Cabecalho coluna="cpf" ordenar={ordenar} direcao={direcao} onOrdenar={ordenarPor}>CPF</Cabecalho>
+                  <th scope="col" className="px-4 py-2 font-bold uppercase tracking-[0.05em]">Celular</th>
+                  {criterios.map((c) => (
+                    <th key={c.id} scope="col" className="px-4 py-2 font-bold uppercase tracking-[0.05em]">{c.campo}</th>
+                  ))}
+                  <th scope="col" className="px-4 py-2 font-bold uppercase tracking-[0.05em]">Responsável</th>
+                  <Cabecalho coluna="status" ordenar={ordenar} direcao={direcao} onOrdenar={ordenarPor}>Situação</Cabecalho>
+                  <Cabecalho coluna="criadoEm" ordenar={ordenar} direcao={direcao} onOrdenar={ordenarPor}>Inscrito em</Cabecalho>
+                </tr>
+              </thead>
+              <tbody>
+                {dados?.itens.map((i) => (
+                  <tr key={i.id} className="border-b border-linha last:border-0 hover:bg-mesa/60">
+                    <td className="px-4 py-3 font-bold">
+                      <Link href={`/organizador/eventos/${eventoId}/inscricoes/${i.id}`} className="text-tinta">{i.nomeParticipante}</Link>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">{i.cpfParticipante}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{i.telefoneParticipante ?? "—"}</td>
+                    {criterios.map((c) => <td key={c.id} className="px-4 py-3">{i.respostas[c.id] ?? "—"}</td>)}
+                    <td className="px-4 py-3">
+                      {i.responsavel.nome}
+                      <span className="block text-[14px] text-tinta-2">{i.emailResponsavel}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {i.status === "ativa" ? <Selo tom="ok">Confirmada</Selo> : <Selo tom="neutro">Cancelada</Selo>}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-tinta-2">{new Date(i.criadoEm).toLocaleDateString("pt-BR")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {dados && dados.itens.length === 0 && <p className="p-6 text-tinta-2">Ninguém encontrado com esses filtros.</p>}
+          </div>
+
+          {dados && dados.totalPaginas > 1 && (
+            <div className="mt-4 flex items-center justify-center gap-4">
+              <button onClick={() => setPagina(pagina - 1)} disabled={pagina === 0} aria-label="Página anterior"
+                className="grid size-11 place-items-center rounded-full bg-cracha shadow-leve disabled:opacity-40">
+                <ChevronLeft aria-hidden className="size-5" />
+              </button>
+              <p className="font-bold text-tinta-2">Página {pagina + 1} de {dados.totalPaginas}</p>
+              <button onClick={() => setPagina(pagina + 1)} disabled={pagina + 1 >= dados.totalPaginas} aria-label="Próxima página"
+                className="grid size-11 place-items-center rounded-full bg-cracha shadow-leve disabled:opacity-40">
+                <ChevronRight aria-hidden className="size-5" />
+              </button>
+            </div>
+          )}
+        </>
       )}
-    </main>
+    </Pagina>
+  );
+}
+
+function Cabecalho({ coluna, ordenar, direcao, onOrdenar, children }: {
+  coluna: Ordem; ordenar: Ordem; direcao: "asc" | "desc"; onOrdenar: (c: Ordem) => void; children: string;
+}) {
+  const ativo = ordenar === coluna;
+  const Seta = direcao === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th scope="col" aria-sort={ativo ? (direcao === "asc" ? "ascending" : "descending") : "none"} className="px-4 py-2">
+      <button onClick={() => onOrdenar(coluna)} className="flex min-h-9 items-center gap-1 font-bold uppercase tracking-[0.05em] hover:text-tinta">
+        {children}
+        {ativo && <Seta aria-hidden className="size-4" />}
+      </button>
+    </th>
   );
 }

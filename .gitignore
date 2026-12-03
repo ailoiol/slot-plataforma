@@ -33,3 +33,6 @@ build/
 .vscode/
 
 application-local.properties
+# Artefatos de revisão do design
+.impeccable/review/
+.impeccable/mocks/
