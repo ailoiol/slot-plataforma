@@ -9,6 +9,7 @@ import com.yasmin.inscricao_eventos.exception.RecursoNaoEncontradoException;
 import com.yasmin.inscricao_eventos.exception.RegraDeNegocioException;
 import com.yasmin.inscricao_eventos.model.PapelUsuario;
 import com.yasmin.inscricao_eventos.model.Usuario;
+import com.yasmin.inscricao_eventos.repository.EventoMembroRepository;
 import com.yasmin.inscricao_eventos.repository.UsuarioRepository;
 import com.yasmin.inscricao_eventos.util.Documentos;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -32,8 +33,11 @@ public class UsuarioService {
     private final UsuarioRepository usuarios;
     private final PasswordEncoder senhas;
     private final AutorizacaoService autorizacao;
+    private final EventoMembroRepository membros;
 
-    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder senhas, AutorizacaoService autorizacao) {
+    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder senhas, AutorizacaoService autorizacao,
+                          EventoMembroRepository membros) {
+        this.membros = membros;
         this.usuarios = usuarios;
         this.senhas = senhas;
         this.autorizacao = autorizacao;
@@ -69,7 +73,8 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public UsuarioResponse eu() {
-        return UsuarioResponse.de(autorizacao.usuarioAtual());
+        var usuario = autorizacao.usuarioAtual();
+        return UsuarioResponse.daPropriaConta(usuario, membros.existsByUsuarioId(usuario.getId()));
     }
 
     @Transactional

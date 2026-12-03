@@ -27,6 +27,12 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, Integer>, 
 
     long countByStatus(String status);
 
+    @EntityGraph(attributePaths = "evento")
+    java.util.Optional<Inscricao> findByCodigoAndEventoId(java.util.UUID codigo, Integer eventoId);
+
+    @EntityGraph(attributePaths = "evento")
+    java.util.Optional<Inscricao> findByIdAndEventoId(Integer id, Integer eventoId);
+
     @Query("select i.evento.id from Inscricao i where i.id = :id")
     java.util.Optional<Integer> eventoDaInscricao(@Param("id") Integer id);
 

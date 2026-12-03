@@ -8,6 +8,7 @@ import { formatarDataHora } from "../../../../../lib/formato";
 import { mascararCpf, mascararTelefone } from "../../../../../lib/mascara";
 import { tokenAtual } from "../../../../../lib/sessao";
 import { useExigirLogin } from "../../../../../lib/useAreaDoOrganizador";
+import { useOrganizacaoDoEvento } from "../../../../../lib/useSouAdmin";
 import { Aviso, Botao, Campo, Carregando, estiloEntrada, Folha, LinkVoltar, Pagina, Selo, TituloPagina } from "../../../../../components/ui";
 
 type Resposta = { criterioId: number; pergunta: string; valor: string };
@@ -18,6 +19,9 @@ export default function DetalheDoInscritoPage() {
   const eventoId = Number(id);
   useExigirLogin(`/organizador/eventos/${eventoId}/inscricoes/${inscricaoId}`);
   const campoId = useId();
+  const { souAdmin } = useOrganizacaoDoEvento(eventoId);
+  const [motivo, setMotivo] = useState("");
+  const [cancelando, setCancelando] = useState(false);
 
   const [evento, setEvento] = useState<Evento | null>(null);
   const [inscricao, setInscricao] = useState<Inscricao | null>(null);
@@ -69,6 +73,23 @@ export default function DetalheDoInscritoPage() {
     }
   }
 
+  async function cancelar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!inscricao || !confirm(`Cancelar a inscrição de ${inscricao.nomeParticipante}? A vaga é liberada e o motivo aparece para quem fez a inscrição.`)) return;
+    setErro("");
+    setCancelando(true);
+    try {
+      setInscricao(await api<Inscricao>(`/eventos/${eventoId}/inscricoes/${inscricaoId}/cancelar`, {
+        method: "POST",
+        body: JSON.stringify({ motivo }),
+      }));
+    } catch (e) {
+      setErro(mensagemDe(e));
+    } finally {
+      setCancelando(false);
+    }
+  }
+
   if (!inscricao && !erro) return <Carregando />;
 
   const f = (n: string) => `${campoId}-${n}`;
@@ -85,6 +106,7 @@ export default function DetalheDoInscritoPage() {
           </div>
           <div className="mb-6">
             {inscricao.status === "ativa" ? <Selo tom="ok">Confirmada</Selo> : <Selo tom="neutro">Cancelada</Selo>}
+            {inscricao.motivoCancelamento && <p className="mt-2 text-tinta-2">Motivo: {inscricao.motivoCancelamento}</p>}
           </div>
         </>
       )}
@@ -113,6 +135,20 @@ export default function DetalheDoInscritoPage() {
             ))}
             <p className="text-[15px] text-tinta-2">Só administradores do evento podem salvar alterações.</p>
             <Botao type="submit" carregando={salvando} className="self-start">Salvar alterações</Botao>
+          </form>
+        </Folha>
+      )}
+
+      {inscricao?.status === "ativa" && souAdmin && (
+        <Folha className="mt-6 p-5 sm:p-6">
+          <h2 className="text-xl font-extrabold">Cancelar inscrição</h2>
+          <p className="mt-1 text-tinta-2">Libera a vaga. Quem fez a inscrição vê o motivo em Minhas inscrições.</p>
+          <form onSubmit={cancelar} className="mt-4 flex flex-col gap-4">
+            <Campo htmlFor={f("motivo")} rotulo="Motivo" obrigatorio>
+              <textarea id={f("motivo")} required maxLength={500} rows={2} className={`${estiloEntrada} py-3`}
+                value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            </Campo>
+            <Botao type="submit" variante="perigo" carregando={cancelando} className="self-start">Cancelar inscrição</Botao>
           </form>
         </Folha>
       )}

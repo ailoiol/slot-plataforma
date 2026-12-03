@@ -15,7 +15,9 @@ public record SessaoRequest(
     @Size(max = 60, message = "Categoria muito longa") String categoria,
     @Size(max = 150, message = "Nome do responsável muito longo") String responsavel,
     @Size(max = 500, message = "Lista de palestrantes muito longa") String palestrantes,
-    String observacoesInternas
+    String observacoesInternas,
+    /** true: programação interna da equipe. Só vale na criação; uma atividade não troca de lista. */
+    Boolean interna
 ) {
     @AssertTrue(message = "O término deve ser depois do início")
     public boolean isHorarioValido() {

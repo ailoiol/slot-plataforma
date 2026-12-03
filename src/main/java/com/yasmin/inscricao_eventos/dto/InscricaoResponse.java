@@ -8,11 +8,11 @@ import java.util.UUID;
 public record InscricaoResponse(
     Integer id, UUID codigo, String status, LocalDateTime criadoEm,
     String nomeParticipante, String cpfParticipante, String telefoneParticipante,
-    boolean podeCancelar, EventoResponse evento
+    boolean podeCancelar, EventoResponse evento, String motivoCancelamento
 ) {
     public static InscricaoResponse de(Inscricao i, boolean podeCancelar, LocalDateTime agora) {
         return new InscricaoResponse(i.getId(), i.getCodigo(), i.getStatus(), i.getCriadoEm(),
             i.getNomeParticipante(), i.getCpfParticipante(), i.getTelefoneParticipante(),
-            podeCancelar, EventoResponse.de(i.getEvento(), agora));
+            podeCancelar, EventoResponse.de(i.getEvento(), agora), i.getMotivoCancelamento());
     }
 }

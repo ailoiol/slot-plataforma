@@ -40,6 +40,10 @@ public class Inscricao {
     @Column(name = "telefone_participante")
     private String telefoneParticipante;
 
+    /** Preenchido só quando a administração do evento cancela; aparece para o responsável. */
+    @Column(name = "motivo_cancelamento")
+    private String motivoCancelamento;
+
     @Column(name = "criado_em")
     private LocalDateTime criadoEm;
 
@@ -76,6 +80,8 @@ public class Inscricao {
     public void setCpfParticipante(String cpfParticipante) { this.cpfParticipante = cpfParticipante; }
     public String getTelefoneParticipante() { return telefoneParticipante; }
     public void setTelefoneParticipante(String telefoneParticipante) { this.telefoneParticipante = telefoneParticipante; }
+    public String getMotivoCancelamento() { return motivoCancelamento; }
+    public void setMotivoCancelamento(String motivoCancelamento) { this.motivoCancelamento = motivoCancelamento; }
     public LocalDateTime getCriadoEm() { return criadoEm; }
     public LocalDateTime getAtualizadoEm() { return atualizadoEm; }
 }

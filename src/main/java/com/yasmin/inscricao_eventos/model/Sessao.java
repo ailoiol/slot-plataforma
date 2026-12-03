@@ -43,6 +43,10 @@ public class Sessao {
     @Column(name = "observacoes_internas")
     private String observacoesInternas;
 
+    /** Programação interna da equipe (montagem, ensaio...): nunca aparece na página pública. */
+    @Column(name = "interna", nullable = false)
+    private boolean interna;
+
     @Column(name = "criado_em")
     private LocalDateTime criadoEm;
 
@@ -67,6 +71,8 @@ public class Sessao {
         return mesmaSala && inicio.isBefore(outra.fim) && outra.inicio.isBefore(fim);
     }
 
+    public boolean isInterna() { return interna; }
+    public void setInterna(boolean interna) { this.interna = interna; }
     public Integer getId() { return id; }
     public Evento getEvento() { return evento; }
     public void setEvento(Evento evento) { this.evento = evento; }

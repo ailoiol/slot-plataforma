@@ -43,7 +43,7 @@ Testes da API (usam o banco `slot_plataforma_test`, limpo a cada teste):
 | `ORGANIZADOR` (usuário) | plataforma | criar eventos (vira `ADMIN` do evento criado) |
 | `PARTICIPANTE` (usuário) | plataforma | se inscrever e inscrever outras pessoas; ver as próprias inscrições |
 | `ADMIN` (membro) | um evento | editar e cancelar o evento, perguntas, equipe; ver inscritos |
-| `EQUIPE` (membro) | um evento | ver inscritos (e, nas próximas fases, fazer check-in) |
+| `EQUIPE` (membro) | um evento | ver inscritos e fazer check-in |
 
 Toda conta nova nasce `PARTICIPANTE`. A tela `/admin` (só para `ADMIN`) mostra os números da plataforma,
 os próximos eventos e as contas, e é onde se promove alguém a organizador. Ninguém altera o próprio papel,
@@ -67,6 +67,10 @@ Autenticado:
 | `GET /eventos/meus` | membros (lista os eventos de que a pessoa faz parte) |
 | `GET /eventos/{id}/inscricoes?busca=&status=&ordenar=&direcao=&pagina=&tamanho=` (paginado) | equipe do evento |
 | `GET /eventos/{id}/inscricoes/exportar?formato=csv\|xlsx` (mesmos filtros) | equipe do evento |
+| `POST /eventos/{id}/checkin` com `{"codigo"}` (QR) ou `{"inscricaoId"}` (busca manual), `DELETE /eventos/{id}/checkin/{inscricaoId}?dia=` (desfazer; sem `dia`, hoje), `GET /eventos/{id}/presenca` (presentes por dia) | equipe do evento |
+| `GET /eventos/{id}/sessoes/internas` (programação interna), `GET /eventos/{id}/equipes`, `GET /eventos/{id}/equipes/{equipeId}/notas` | equipe do evento |
+| `POST/PUT/DELETE /eventos/{id}/equipes/{equipeId}/notas…` (quadro de tarefas e ideias) | admin do evento ou membro daquela equipe |
+| `POST/PUT/DELETE /eventos/{id}/equipes…`, `PUT /eventos/{id}/equipes/{equipeId}/membros`, `POST /eventos/{id}/inscricoes/{inscricaoId}/cancelar` com `{"motivo"}` | admin do evento |
 | `GET /eventos/{id}/sessoes/equipe` (com observações internas e conflitos de sala), `GET /eventos/{id}/membros` | equipe do evento |
 | `PUT /eventos/{id}/inscricoes/{inscricaoId}` (corrigir dados do inscrito), `POST/PUT/DELETE /eventos/{id}/sessoes…` | admin do evento |
 | `POST /eventos` | `ORGANIZADOR` ou `ADMIN` |
@@ -91,6 +95,18 @@ Erros sempre no formato `{"erro": "mensagem"}` (validação inclui `"campos"`): 
 - Cada inscrição tem um `codigo` (UUID) único: será o conteúdo do QR Code do check-in.
 - Datas no fuso `America/Sao_Paulo` (configurável em `app.fuso-horario`).
 
+- **Check-in:** uma presença por inscrição por dia do evento (`presenca`, V5). Ler o mesmo QR de novo,
+  ou vários atendentes lendo ao mesmo tempo, devolve 200 com `jaRegistrado: true` e o horário da primeira
+  entrada. Recusa: QR de outro evento (404), inscrição ou evento cancelado e dia fora do evento (409).
+  Um check-in errado pode ser desfeito pela equipe; o resumo lista todos os dias do evento, inclusive os sem presença.
+- **Programação interna:** lista à parte da pública (`sessao.interna`), criada com `"interna": true`; nunca aparece em
+  `GET /eventos/{id}/sessoes`, pode cair fora dos dias do evento (montagem) e só a administração altera.
+  Conflito de sala é checado entre as duas listas.
+- **Equipes:** a administração cria equipes e escolhe os membros entre quem já está na organização do evento;
+  quem sai da organização sai das equipes. Cada equipe tem um quadro (tarefas com "concluída" e ideias de conteúdo)
+  que toda a organização lê e só a administração e os membros da equipe escrevem.
+- **Cancelamento pela administração:** só admin do evento, com motivo obrigatório (aparece em "Minhas inscrições"),
+  sem o prazo de 2h, até o fim do evento; libera a vaga.
 - **Programação:** atividades precisam cair dentro dos dias do evento. Mesma sala com horários
   sobrepostos é sinalizada como conflito (aviso para a equipe, não bloqueio).
 - **Planilha:** busca sem acento por nome do participante, nome/email do responsável ou trecho do CPF;
@@ -99,6 +115,6 @@ Erros sempre no formato `{"erro": "mensagem"}` (validação inclui `"campos"`): 
 
 ## Migrations
 
-`src/main/resources/db/migration`. `V1` é o schema herdado; `V3` adiciona a cor do evento; `V4`, a programação (`sessao`); `V2` introduz papéis, equipe por evento,
+`src/main/resources/db/migration`. `V1` é o schema herdado; `V3` adiciona a cor do evento; `V4`, a programação (`sessao`); `V5`, a presença do check-in; `V6`, programação interna, equipes com quadro e motivo de cancelamento; `V2` introduz papéis, equipe por evento,
 evento de vários dias com slug/local/capa/janela de inscrição e o código da inscrição. Um banco que
 já tinha o schema antigo é reconhecido como V1 (`baseline-on-migrate`) e só recebe a V2.

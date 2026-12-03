@@ -8,6 +8,7 @@ import com.yasmin.inscricao_eventos.model.Evento;
 import com.yasmin.inscricao_eventos.model.EventoMembro;
 import com.yasmin.inscricao_eventos.model.PapelMembro;
 import com.yasmin.inscricao_eventos.model.Usuario;
+import com.yasmin.inscricao_eventos.repository.EquipeRepository;
 import com.yasmin.inscricao_eventos.repository.EventoMembroRepository;
 import com.yasmin.inscricao_eventos.repository.EventoRepository;
 import com.yasmin.inscricao_eventos.repository.UsuarioRepository;
@@ -24,9 +25,11 @@ public class MembroService {
     private final EventoRepository eventos;
     private final UsuarioRepository usuarios;
     private final AutorizacaoService autorizacao;
+    private final EquipeRepository equipes;
 
     public MembroService(EventoMembroRepository membros, EventoRepository eventos, UsuarioRepository usuarios,
-                         AutorizacaoService autorizacao) {
+                         AutorizacaoService autorizacao, EquipeRepository equipes) {
+        this.equipes = equipes;
         this.membros = membros;
         this.eventos = eventos;
         this.usuarios = usuarios;
@@ -65,6 +68,7 @@ public class MembroService {
         EventoMembro membro = membros.findByEventoIdAndUsuarioId(eventoId, usuarioId)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Esta pessoa não faz parte da equipe do evento"));
         garantirQueSobraUmAdmin(membro, null);
+        equipes.removerDasEquipes(eventoId, usuarioId);
         membros.delete(membro);
     }
 
