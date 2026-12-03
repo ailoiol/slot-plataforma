@@ -6,16 +6,20 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.TimeZone;
 
 /**
- * As datas do evento são guardadas no horário local (sem fuso). O relógio fixa esse
- * fuso para que "agora" seja o mesmo em desenvolvimento e num servidor em UTC.
+ * As datas do evento são guardadas no horário local (sem fuso). O fuso do evento vale
+ * para a JVM inteira: regras de negócio (Clock) e carimbos de criado_em (@PrePersist)
+ * usam o mesmo "agora", mesmo num servidor em UTC.
  */
 @Configuration
 public class RelogioConfig {
 
     @Bean
     Clock relogio(@Value("${app.fuso-horario:America/Sao_Paulo}") String fuso) {
-        return Clock.system(ZoneId.of(fuso));
+        ZoneId zona = ZoneId.of(fuso);
+        TimeZone.setDefault(TimeZone.getTimeZone(zona));
+        return Clock.system(zona);
     }
 }
