@@ -1,32 +1,32 @@
 package com.yasmin.inscricao_eventos.controller;
 
 import com.yasmin.inscricao_eventos.dto.LoginRequest;
-import com.yasmin.inscricao_eventos.dto.UsuarioResponseDTO;
-import com.yasmin.inscricao_eventos.exception.AutenticacaoException;
-import com.yasmin.inscricao_eventos.model.Usuario;
-import com.yasmin.inscricao_eventos.repository.UsuarioRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import com.yasmin.inscricao_eventos.dto.LoginResponse;
+import com.yasmin.inscricao_eventos.dto.UsuarioResponse;
+import com.yasmin.inscricao_eventos.service.AuthService;
+import com.yasmin.inscricao_eventos.service.UsuarioService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequestMapping("/auth")
 public class AuthController {
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
+    private final AuthService auth;
+    private final UsuarioService usuarios;
 
-    @Autowired 
-    private PasswordEncoder passwordEncoder;
+    public AuthController(AuthService auth, UsuarioService usuarios) {
+        this.auth = auth;
+        this.usuarios = usuarios;
+    }
 
     @PostMapping("/login")
-    public UsuarioResponseDTO login(@RequestBody LoginRequest request) {
-        Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
-            .orElseThrow(() -> new AutenticacaoException("Email ou senha inválidos"));
+    public LoginResponse login(@Valid @RequestBody LoginRequest pedido) {
+        return auth.login(pedido);
+    }
 
-        if (!passwordEncoder.matches(request.getSenha(), usuario.getSenhaHash())) {
-            throw new AutenticacaoException("Email ou senha inválidos");
-        }
-
-        return UsuarioResponseDTO.fromEntity(usuario);
+    @GetMapping("/eu")
+    public UsuarioResponse eu() {
+        return usuarios.eu();
     }
 }

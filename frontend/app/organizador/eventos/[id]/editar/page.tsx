@@ -1,171 +1,168 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import type { Evento, Usuario } from "../../../../types";
+import { Plus, Trash2 } from "lucide-react";
+import type { Criterio, Evento, EventoForm } from "../../../../types";
+import FormularioEvento, { corpoDoEvento } from "../../../../components/FormularioEvento";
+import MenuDoEvento from "../../../../components/MenuDoEvento";
+import { api, mensagemDe } from "../../../../lib/api";
+import { COR_PADRAO } from "../../../../lib/cor";
+import { paraInputData } from "../../../../lib/formato";
+import { tokenAtual } from "../../../../lib/sessao";
+import { useExigirLogin } from "../../../../lib/useAreaDoOrganizador";
+import { Aviso, Botao, Carregando, estiloEntrada, Folha, LinkVoltar, Pagina, TituloPagina } from "../../../../components/ui";
+
+function paraFormulario(e: Evento): EventoForm {
+  return {
+    titulo: e.titulo,
+    descricao: e.descricao ?? "",
+    slug: e.slug,
+    dataInicio: paraInputData(e.dataInicio),
+    dataFim: paraInputData(e.dataFim),
+    localNome: e.localNome ?? "",
+    localEndereco: e.localEndereco ?? "",
+    capaUrl: e.capaUrl ?? "",
+    corDestaque: e.corDestaque ?? COR_PADRAO,
+    inscricoesInicio: paraInputData(e.inscricoesInicio),
+    inscricoesFim: paraInputData(e.inscricoesFim),
+    vagasTotais: String(e.vagasTotais),
+  };
+}
 
 export default function EditarEventoPage() {
-  const router = useRouter();
   const params = useParams<{ id: string }>();
   const eventoId = Number(params.id);
+  useExigirLogin(`/organizador/eventos/${eventoId}/editar`);
+  const router = useRouter();
+  const idCampo = useId();
 
-  const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [evento, setEvento] = useState<Evento | null>(null);
-  const [titulo, setTitulo] = useState("");
-  const [descricao, setDescricao] = useState("");
-  const [dataEvento, setDataEvento] = useState("");
-  const [vagas, setVagas] = useState("");
-  const [status, setStatus] = useState("aberto");
+  const [criterios, setCriterios] = useState<Criterio[]>([]);
+  const [nova, setNova] = useState({ campo: "", obrigatorio: false });
   const [erro, setErro] = useState("");
+  const [confirmarCancelamento, setConfirmarCancelamento] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
 
   useEffect(() => {
-    async function carregar() {
-      const salvo = localStorage.getItem("usuario");
-      if (!salvo) {
-        router.push("/login");
-        return;
-      }
-      const logado: Usuario = JSON.parse(salvo);
-      if (logado.tipo !== "organizador") {
-        router.push("/eventos");
-        return;
-      }
+    if (!tokenAtual()) return;
+    Promise.all([api<Evento>(`/eventos/${eventoId}`), api<Criterio[]>(`/eventos/${eventoId}/criterios`)])
+      .then(([e, c]) => {
+        setEvento(e);
+        setCriterios(c);
+      })
+      .catch((e) => setErro(mensagemDe(e)));
+  }, [eventoId]);
 
-      const resposta = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/eventos/${eventoId}`,
-      );
-      if (!resposta.ok) {
-        router.push("/organizador/eventos");
-        return;
-      }
-      const dados: Evento = await resposta.json();
-
-      if (dados.organizador.id !== logado.id) {
-        router.push("/organizador/eventos");
-        return;
-      }
-
-      setUsuario(logado);
-      setEvento(dados);
-      setTitulo(dados.titulo);
-      setDescricao(dados.descricao ?? "");
-      setDataEvento(dados.dataEvento.slice(0, 16));
-      setVagas(String(dados.vagasTotais));
-      setStatus(dados.status);
-    }
-    carregar();
-  }, [router, eventoId]);
-
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function salvar(form: EventoForm) {
     setErro("");
-    if (!usuario || !evento) return;
-
-    const resposta = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/eventos/${eventoId}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          organizador: { id: usuario.id },
-          titulo,
-          descricao: descricao || null,
-          dataEvento,
-          vagasTotais: Number(vagas),
-          vagasOcupadas: evento.vagasOcupadas,
-          status,
-        }),
-      },
-    );
-
-    if (!resposta.ok) {
-      const corpo = await resposta.json();
-      setErro(corpo.erro ?? "Não foi possível salvar as alterações.");
-      return;
+    try {
+      await api(`/eventos/${eventoId}`, { method: "PUT", body: JSON.stringify(corpoDoEvento(form)) });
+      router.push("/organizador/eventos");
+    } catch (e) {
+      setErro(mensagemDe(e));
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-
-    router.push("/organizador/eventos");
   }
 
-  if (!usuario || !evento) {
-    return (
-      <main className="p-8">
-        <p>Carregando...</p>
-      </main>
-    );
+  async function adicionarPergunta() {
+    if (!nova.campo.trim()) return;
+    setErro("");
+    try {
+      const criada = await api<Criterio>(`/eventos/${eventoId}/criterios`, { method: "POST", body: JSON.stringify(nova) });
+      setCriterios([...criterios, criada]);
+      setNova({ campo: "", obrigatorio: false });
+    } catch (e) {
+      setErro(mensagemDe(e));
+    }
   }
+
+  async function removerPergunta(id: number) {
+    setErro("");
+    try {
+      await api(`/eventos/${eventoId}/criterios/${id}`, { method: "DELETE" });
+      setCriterios(criterios.filter((c) => c.id !== id));
+    } catch (e) {
+      setErro(mensagemDe(e));
+    }
+  }
+
+  async function cancelarEvento() {
+    setErro("");
+    setCancelando(true);
+    try {
+      await api(`/eventos/${eventoId}/cancelar`, { method: "POST" });
+      router.push("/organizador/eventos");
+    } catch (e) {
+      setErro(mensagemDe(e));
+      setCancelando(false);
+    }
+  }
+
+  if (!evento && !erro) return <Carregando />;
 
   return (
-    <main className="mx-auto max-w-sm p-8">
-      <h1 className="text-3xl font-bold">Editar evento</h1>
+    <Pagina>
+      <LinkVoltar href="/organizador/eventos">Equipe</LinkVoltar>
+      <div className="mt-4">
+        <TituloPagina>{evento?.titulo ?? "Editar evento"}</TituloPagina>
+      </div>
+      <MenuDoEvento eventoId={eventoId} slug={evento?.slug} />
+      {erro && <div className="mb-6"><Aviso>{erro}</Aviso></div>}
 
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          Título
-          <input
-            type="text"
-            required
-            className="rounded border p-2"
-            value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
-          />
-        </label>
+      {evento && (
+        <div className="max-w-2xl">
+          <FormularioEvento inicial={paraFormulario(evento)} vagasMinimas={Math.max(1, evento.vagasOcupadas)}
+            rotuloEnviar="Salvar alterações" onEnviar={salvar} />
 
-        <label className="flex flex-col gap-1">
-          Descrição (opcional)
-          <textarea
-            className="rounded border p-2"
-            rows={3}
-            value={descricao}
-            onChange={(e) => setDescricao(e.target.value)}
-          />
-        </label>
+          <Folha className="mt-10 flex flex-col gap-4 p-5 sm:p-6">
+            <h2 className="text-xl font-extrabold">Perguntas da inscrição</h2>
+            {criterios.length === 0 && <p className="text-tinta-2">Nenhuma pergunta extra.</p>}
+            <ul className="flex flex-col divide-y divide-linha">
+              {criterios.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 py-2">
+                  <span>
+                    {c.campo} <span className="text-tinta-3">{c.obrigatorio ? "· obrigatória" : "· opcional"}</span>
+                  </span>
+                  <button aria-label={`Remover a pergunta ${c.campo}`} onClick={() => removerPergunta(c.id)}
+                    className="grid size-11 shrink-0 place-items-center rounded-controle text-tinta-2 hover:bg-erro-fundo hover:text-erro">
+                    <Trash2 aria-hidden className="size-5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-col gap-2 rounded-controle bg-mesa p-3 sm:flex-row sm:items-center">
+              <input id={`${idCampo}-nova`} aria-label="Nova pergunta" maxLength={100} placeholder="Nova pergunta" className={estiloEntrada}
+                value={nova.campo} onChange={(e) => setNova({ ...nova, campo: e.target.value })} />
+              <label className="flex min-h-11 shrink-0 items-center gap-2 px-1">
+                <input type="checkbox" className="size-5" checked={nova.obrigatorio}
+                  onChange={(e) => setNova({ ...nova, obrigatorio: e.target.checked })} />
+                Obrigatória
+              </label>
+              <Botao type="button" variante="secundario" onClick={adicionarPergunta} className="shrink-0">
+                <Plus aria-hidden className="size-5" /> Adicionar
+              </Botao>
+            </div>
+          </Folha>
 
-        <label className="flex flex-col gap-1">
-          Data e hora
-          <input
-            type="datetime-local"
-            required
-            className="rounded border p-2"
-            value={dataEvento}
-            onChange={(e) => setDataEvento(e.target.value)}
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          Número de vagas (já ocupadas: {evento.vagasOcupadas})
-          <input
-            type="number"
-            min={Math.max(1, evento.vagasOcupadas)}
-            required
-            className="rounded border p-2"
-            value={vagas}
-            onChange={(e) => setVagas(e.target.value)}
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          Status
-          <select
-            className="rounded border p-2"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="aberto">Aberto</option>
-            <option value="fechado">Fechado</option>
-            <option value="cancelado">Cancelado</option>
-          </select>
-        </label>
-
-        <button
-          type="submit"
-          className="rounded bg-blue-600 p-2 font-medium text-white"
-        >
-          Salvar alterações
-        </button>
-      </form>
-
-      {erro && <p className="mt-4 text-red-600">{erro}</p>}
-    </main>
+          <Folha className="mt-10 flex flex-col gap-3 p-5 ring-1 ring-erro/30 sm:p-6">
+            <h2 className="text-xl font-extrabold">Cancelar evento</h2>
+            <p className="text-tinta-2">
+              Todas as {evento.vagasOcupadas} inscrições ativas serão canceladas e os crachás deixam de valer. Não dá para desfazer.
+            </p>
+            {confirmarCancelamento ? (
+              <div className="flex flex-wrap gap-2">
+                <Botao variante="perigo" carregando={cancelando} onClick={cancelarEvento}>Sim, cancelar o evento</Botao>
+                <Botao variante="discreto" onClick={() => setConfirmarCancelamento(false)}>Voltar</Botao>
+              </div>
+            ) : (
+              <Botao variante="perigo" className="self-start" onClick={() => setConfirmarCancelamento(true)}>
+                Cancelar evento
+              </Botao>
+            )}
+          </Folha>
+        </div>
+      )}
+    </Pagina>
   );
 }

@@ -1,38 +1,63 @@
-import type { Evento } from "../types";
+import { Suspense } from "react";
 import Link from "next/link";
+import { ArrowRight, MapPin, Users } from "lucide-react";
+import type { Evento } from "../types";
+import { apiPublica } from "../lib/api";
+import { estiloDoEvento } from "../lib/cor";
+import { periodoCurto, ROTULO_STATUS, rotuloVagas, TOM_STATUS } from "../lib/formato";
+import { Carregando, Pagina, Selo, TituloPagina, Vazio } from "../components/ui";
 
-export default async function EventosPage() {
-  const resposta = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/eventos`, {
-    cache: "no-store",
-  });
-  const eventos: Evento[] = await resposta.json();
+export default function EventosPage() {
+  return (
+    <Suspense fallback={<Carregando texto="Carregando eventos..." />}>
+      <Mural />
+    </Suspense>
+  );
+}
+
+async function Mural() {
+  const eventos = (await apiPublica<Evento[]>("/eventos")) ?? [];
+  const visiveis = eventos.filter((e) => e.status !== "ENCERRADO");
 
   return (
-    <main className="p-8">
-      <h1 className="text-3xl font-bold">Mural de eventos</h1>
-      <ul className="grid gap-4 mt-6 sm:grid-cols-2 lg:grid-cols-3">
-        {eventos.map((evento) => (
-          <li className="rounded-lg border p-4 shadow" key={evento.id}>
-            <h2 className="text-xl font-bold">
-              <Link href={`/eventos/${evento.id}`}>{evento.titulo}</Link>
-            </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {evento.descricao}
-            </p>
-            <p>
-              Data:{" "}
-              {new Date(evento.dataEvento).toLocaleString("pt-BR", {
-                dateStyle: "short",
-                timeStyle: "short",
-              })}
-            </p>
-            <p>
-              Vagas: {evento.vagasOcupadas}/{evento.vagasTotais}
-            </p>
-            <p>Status: {evento.status}</p>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <Pagina>
+      <TituloPagina descricao="Escolha um evento para ver a programação e fazer a inscrição.">Eventos</TituloPagina>
+      {visiveis.length === 0 ? (
+        <Vazio titulo="Nenhum evento por aqui ainda">Quando um evento abrir inscrições, ele aparece nesta página.</Vazio>
+      ) : (
+        <ul className="grid gap-6 md:grid-cols-2">
+          {visiveis.map((evento) => (
+            <li key={evento.id} style={estiloDoEvento(evento.corDestaque)}>
+              <Link
+                href={`/eventos/${evento.slug}`}
+                className="group flex h-full flex-col overflow-hidden rounded-cracha bg-cracha text-tinta no-underline shadow-leve transition-shadow duration-200 hover:shadow-cracha"
+              >
+                <div className="flex items-center justify-between gap-3 bg-evento px-5 py-3 font-titulo text-[14px] font-extrabold uppercase tracking-[0.08em] text-sobre-evento">
+                  <span>{periodoCurto(evento)}</span>
+                  <ArrowRight aria-hidden className="size-5 transition-transform duration-200 group-hover:translate-x-1" />
+                </div>
+                <div className="flex flex-1 flex-col gap-3 p-5">
+                  <h2 className="text-[1.6rem] font-extrabold leading-tight">{evento.titulo}</h2>
+                  {evento.descricao && <p className="line-clamp-2 text-tinta-2">{evento.descricao}</p>}
+                  <div className="mt-auto flex flex-col gap-1.5 pt-2 text-tinta-2">
+                    {evento.localNome && (
+                      <span className="flex items-center gap-2">
+                        <MapPin aria-hidden className="size-4.5 shrink-0" /> {evento.localNome}
+                      </span>
+                    )}
+                    <span className="flex items-center gap-2">
+                      <Users aria-hidden className="size-4.5 shrink-0" /> {rotuloVagas(evento)}
+                    </span>
+                  </div>
+                  <div className="pt-1">
+                    <Selo tom={TOM_STATUS[evento.status]}>{ROTULO_STATUS[evento.status]}</Selo>
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Pagina>
   );
 }

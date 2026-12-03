@@ -1,235 +1,80 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Evento, Usuario } from "../../../types";
+import { Plus, X } from "lucide-react";
+import type { Evento, EventoForm } from "../../../types";
+import FormularioEvento, { corpoDoEvento, EVENTO_VAZIO } from "../../../components/FormularioEvento";
+import { api, mensagemDe } from "../../../lib/api";
+import { useExigirLogin } from "../../../lib/useAreaDoOrganizador";
+import { Aviso, Botao, estiloEntrada, Folha, LinkVoltar, Pagina, TituloPagina } from "../../../components/ui";
 
-type CriterioNovo = {
-  campo: string;
-  obrigatorio: boolean;
-};
+type CriterioNovo = { campo: string; obrigatorio: boolean };
 
 export default function NovoEventoPage() {
+  useExigirLogin("/organizador/eventos/novo");
   const router = useRouter();
-  const [usuario, setUsuario] = useState<Usuario | null>(() => {
-    if (typeof window === "undefined") return null;
-
-    const salvo = localStorage.getItem("usuario");
-    if (!salvo) return null;
-
-    try {
-      const logado: Usuario = JSON.parse(salvo);
-      return logado.tipo === "organizador" ? logado : null;
-    } catch {
-      return null;
-    }
-  });
-  const [titulo, setTitulo] = useState("");
-  const [descricao, setDescricao] = useState("");
-  const [dataEvento, setDataEvento] = useState("");
-  const [vagas, setVagas] = useState("");
   const [criterios, setCriterios] = useState<CriterioNovo[]>([]);
   const [erro, setErro] = useState("");
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const salvo = localStorage.getItem("usuario");
-    if (!salvo) {
-      router.push("/login");
-      return;
-    }
-
-    try {
-      const logado: Usuario = JSON.parse(salvo);
-      if (logado.tipo !== "organizador") {
-        router.push("/eventos");
-      }
-    } catch {
-      router.push("/login");
-    }
-  }, [router]);
-
-  function adicionarCriterio() {
-    setCriterios([...criterios, { campo: "", obrigatorio: false }]);
+  function atualizar(indice: number, mudancas: Partial<CriterioNovo>) {
+    setCriterios(criterios.map((c, i) => (i === indice ? { ...c, ...mudancas } : c)));
   }
 
-  function atualizarCriterio(indice: number, mudancas: Partial<CriterioNovo>) {
-    setCriterios(
-      criterios.map((c, i) => (i === indice ? { ...c, ...mudancas } : c)),
-    );
-  }
-
-  function removerCriterio(indice: number) {
-    setCriterios(criterios.filter((_, i) => i !== indice));
-  }
-
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function criar(form: EventoForm) {
     setErro("");
-    if (!usuario) return;
-
-    const resposta = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/eventos`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        organizador: { id: usuario.id },
-        titulo,
-        descricao: descricao || null,
-        dataEvento,
-        vagasTotais: Number(vagas),
-      }),
-    });
-
-    if (!resposta.ok) {
-      const corpo = await resposta.json();
-      setErro(corpo.erro ?? "Não foi possível criar o evento.");
+    let evento: Evento;
+    try {
+      evento = await api<Evento>("/eventos", { method: "POST", body: JSON.stringify(corpoDoEvento(form)) });
+    } catch (e) {
+      setErro(mensagemDe(e));
       return;
     }
-
-    const evento: Evento = await resposta.json();
-
-    for (const criterio of criterios) {
-      if (!criterio.campo.trim()) continue;
-
-      const respostaCriterio = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/criterios-personalizados`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            evento: { id: evento.id },
-            campo: criterio.campo,
-            obrigatorio: criterio.obrigatorio,
-          }),
-        },
-      );
-
-      if (!respostaCriterio.ok) {
-        setErro(
-          "O evento foi criado, mas não foi possível salvar uma das perguntas.",
-        );
+    for (const criterio of criterios.filter((c) => c.campo.trim())) {
+      try {
+        await api(`/eventos/${evento.id}/criterios`, { method: "POST", body: JSON.stringify(criterio) });
+      } catch (e) {
+        setErro(`O evento foi criado, mas a pergunta "${criterio.campo}" não foi salva: ${mensagemDe(e)}`);
         return;
       }
     }
-
     router.push("/organizador/eventos");
   }
 
-  if (!usuario) {
-    return (
-      <main className="p-8">
-        <p>Carregando...</p>
-      </main>
-    );
-  }
-
   return (
-    <main className="mx-auto max-w-sm p-8">
-      <h1 className="text-3xl font-bold">Criar evento</h1>
-
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          Título
-          <input
-            type="text"
-            required
-            className="rounded border p-2"
-            value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          Descrição (opcional)
-          <textarea
-            className="rounded border p-2"
-            rows={3}
-            value={descricao}
-            onChange={(e) => setDescricao(e.target.value)}
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          Data e hora
-          <input
-            type="datetime-local"
-            required
-            className="rounded border p-2"
-            value={dataEvento}
-            onChange={(e) => setDataEvento(e.target.value)}
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          Número de vagas
-          <input
-            type="number"
-            min={1}
-            required
-            className="rounded border p-2"
-            value={vagas}
-            onChange={(e) => setVagas(e.target.value)}
-          />
-        </label>
-
-        <fieldset className="flex flex-col gap-3">
-          <legend className="font-medium">
-            Perguntas para os participantes (opcional)
-          </legend>
-
+    <Pagina estreita className="max-w-2xl">
+      <LinkVoltar href="/organizador/eventos">Equipe</LinkVoltar>
+      <div className="mt-4">
+        <TituloPagina>Criar evento</TituloPagina>
+      </div>
+      {erro && <div className="mb-6"><Aviso>{erro}</Aviso></div>}
+      <FormularioEvento inicial={EVENTO_VAZIO} rotuloEnviar="Criar evento" onEnviar={criar}>
+        <Folha className="flex flex-col gap-4 p-5 sm:p-6">
+          <div>
+            <h2 className="text-xl font-extrabold">Perguntas da inscrição</h2>
+            <p className="mt-1 text-tinta-2">Além de nome, CPF e celular. Ex.: tamanho da camiseta, restrição alimentar.</p>
+          </div>
           {criterios.map((criterio, indice) => (
-            <div
-              key={indice}
-              className="flex flex-col gap-2 rounded border p-3"
-            >
-              <input
-                type="text"
-                placeholder="Ex.: Tamanho da camiseta"
-                className="rounded border p-2"
-                value={criterio.campo}
-                onChange={(e) =>
-                  atualizarCriterio(indice, { campo: e.target.value })
-                }
-              />
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={criterio.obrigatorio}
-                  onChange={(e) =>
-                    atualizarCriterio(indice, { obrigatorio: e.target.checked })
-                  }
-                />
-                Resposta obrigatória
+            <div key={indice} className="flex flex-col gap-2 rounded-controle bg-mesa p-3 sm:flex-row sm:items-center">
+              <input aria-label={`Pergunta ${indice + 1}`} maxLength={100} placeholder="Escreva a pergunta" className={estiloEntrada}
+                value={criterio.campo} onChange={(e) => atualizar(indice, { campo: e.target.value })} />
+              <label className="flex min-h-11 shrink-0 items-center gap-2 px-1">
+                <input type="checkbox" className="size-5" checked={criterio.obrigatorio}
+                  onChange={(e) => atualizar(indice, { obrigatorio: e.target.checked })} />
+                Obrigatória
               </label>
-              <button
-                type="button"
-                onClick={() => removerCriterio(indice)}
-                className="self-start text-sm text-red-600 underline"
-              >
-                Remover
+              <button type="button" aria-label="Remover pergunta" onClick={() => setCriterios(criterios.filter((_, i) => i !== indice))}
+                className="grid size-11 shrink-0 place-items-center rounded-controle text-tinta-2 hover:bg-cracha hover:text-erro">
+                <X aria-hidden className="size-5" />
               </button>
             </div>
           ))}
-
-          <button
-            type="button"
-            onClick={adicionarCriterio}
-            className="self-start rounded border px-3 py-1"
-          >
-            + Adicionar pergunta
-          </button>
-        </fieldset>
-
-        <button
-          type="submit"
-          className="rounded bg-blue-600 p-2 font-medium text-white"
-        >
-          Criar evento
-        </button>
-      </form>
-
-      {erro && <p className="mt-4 text-red-600">{erro}</p>}
-    </main>
+          <Botao type="button" variante="secundario" className="self-start"
+            onClick={() => setCriterios([...criterios, { campo: "", obrigatorio: false }])}>
+            <Plus aria-hidden className="size-5" /> Adicionar pergunta
+          </Botao>
+        </Folha>
+      </FormularioEvento>
+    </Pagina>
   );
 }
