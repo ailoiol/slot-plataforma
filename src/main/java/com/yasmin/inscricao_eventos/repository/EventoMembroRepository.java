@@ -18,5 +18,7 @@ public interface EventoMembroRepository extends JpaRepository<EventoMembro, Inte
     @Query("select m from EventoMembro m join fetch m.evento e where m.usuario.id = :usuarioId order by e.dataInicio desc")
     List<EventoMembro> listarPorUsuario(@Param("usuarioId") Integer usuarioId);
 
+    boolean existsByUsuarioId(Integer usuarioId);
+
     long countByEventoIdAndPapel(Integer eventoId, PapelMembro papel);
 }

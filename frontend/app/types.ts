@@ -18,6 +18,8 @@ export type Usuario = {
   telefone: string;
   papel: PapelUsuario;
   criadoEm: string;
+  /** Faz parte da equipe de algum evento (vem do login; ausente em sessões antigas). */
+  membroDeEquipe?: boolean;
 };
 
 export type PessoaResumo = { id: number; nome: string };
@@ -69,6 +71,8 @@ export type Inscricao = {
   telefoneParticipante: string | null;
   podeCancelar: boolean;
   evento: Evento;
+  /** Preenchido quando a organização do evento cancelou a inscrição. */
+  motivoCancelamento: string | null;
 };
 
 /** Linha da lista de inscritos (visão da equipe). respostas: criterioId -> valor */
@@ -82,6 +86,7 @@ export type Inscrito = {
   responsavel: PessoaResumo;
   emailResponsavel: string;
   respostas: Record<string, string>;
+  motivoCancelamento: string | null;
 };
 
 /** Corpo do POST/PUT de evento. */
@@ -115,6 +120,29 @@ export type Sessao = {
   observacoesInternas: string | null;
   /** Ids das sessões na mesma sala em horário sobreposto (visão da equipe). */
   conflitos: number[];
+  /** true: programação interna da equipe (nunca aparece na página pública). */
+  interna: boolean;
+};
+
+/** Equipe de trabalho dentro do evento (Recepção, Mídia...). */
+export type Equipe = {
+  id: number;
+  nome: string;
+  descricao: string | null;
+  membros: PessoaResumo[];
+};
+
+export type TipoNota = "TAREFA" | "IDEIA";
+
+/** Item do quadro interno de uma equipe. */
+export type Nota = {
+  id: number;
+  tipo: TipoNota;
+  texto: string;
+  concluida: boolean;
+  autor: PessoaResumo | null;
+  criadoEm: string;
+  atualizadoEm: string;
 };
 
 export type Pagina<T> = {

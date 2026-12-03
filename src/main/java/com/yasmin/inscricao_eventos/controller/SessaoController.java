@@ -25,10 +25,16 @@ public class SessaoController {
         return sessoes.publicas(eventoId);
     }
 
-    /** Equipe do evento: com observações internas e conflitos de sala. */
+    /** Equipe do evento: programação pública com observações internas e conflitos de sala. */
     @GetMapping("/equipe")
     public List<SessaoResponse> daEquipe(@PathVariable Integer eventoId) {
-        return sessoes.daEquipe(eventoId);
+        return sessoes.daEquipe(eventoId, false);
+    }
+
+    /** Equipe do evento: programação interna (só a equipe vê; só a administração altera). */
+    @GetMapping("/internas")
+    public List<SessaoResponse> internas(@PathVariable Integer eventoId) {
+        return sessoes.daEquipe(eventoId, true);
     }
 
     @PostMapping

@@ -253,6 +253,31 @@ public class InscricaoService {
         return lista.stream().map(i -> InscritoResponse.de(i, porInscricao.getOrDefault(i.getId(), Map.of()))).toList();
     }
 
+    /**
+     * Administração do evento cancela uma inscrição ativa, sem o prazo de 2h do participante, até o fim do evento.
+     * Libera a vaga. Trava o evento como no cancelamento pelo participante.
+     */
+    @Transactional
+    public InscricaoResponse cancelarPelaEquipe(Integer eventoId, Integer inscricaoId, String motivo) {
+        autorizacao.exigirAdmin(eventoId);
+        Evento evento = eventos.buscarParaAtualizar(eventoId)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado"));
+        Inscricao inscricao = inscricoes.findById(inscricaoId)
+            .filter(i -> i.getEvento().getId().equals(eventoId))
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição não encontrada neste evento"));
+        if (!inscricao.isAtiva()) {
+            throw new RegraDeNegocioException("Esta inscrição já está cancelada");
+        }
+        LocalDateTime agora = agora();
+        if (agora.isAfter(evento.getDataFim())) {
+            throw new RegraDeNegocioException("O evento já terminou");
+        }
+        inscricao.setStatus(Inscricao.CANCELADA);
+        inscricao.setMotivoCancelamento(motivo.trim());
+        evento.setVagasOcupadas(Math.max(0, evento.getVagasOcupadas() - 1));
+        return InscricaoResponse.de(inscricao, false, agora);
+    }
+
     /** Administração do evento corrige os dados de um inscrito (nome, CPF, celular, respostas). */
     @Transactional
     public InscritoResponse editarPelaEquipe(Integer eventoId, Integer inscricaoId, EdicaoInscricaoRequest pedido) {

@@ -162,6 +162,13 @@ public class EventoController {
             .body(arquivo);
     }
 
+    /** Administração do evento: cancela uma inscrição confirmada, com motivo. */
+    @PostMapping("/{id}/inscricoes/{inscricaoId}/cancelar")
+    public InscricaoResponse cancelarInscricao(@PathVariable Integer id, @PathVariable Integer inscricaoId,
+            @Valid @RequestBody CancelamentoRequest pedido) {
+        return inscricoes.cancelarPelaEquipe(id, inscricaoId, pedido.motivo());
+    }
+
     @PutMapping("/{id}/inscricoes/{inscricaoId}")
     public InscritoResponse editarInscrito(@PathVariable Integer id, @PathVariable Integer inscricaoId,
                                            @Valid @RequestBody EdicaoInscricaoRequest pedido) {

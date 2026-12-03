@@ -30,15 +30,20 @@ public class SessaoService {
 
     @Transactional(readOnly = true)
     public List<SessaoResponse> publicas(Integer eventoId) {
-        return sessoes.findByEventoIdOrderByInicioAscLocalAsc(eventoId).stream().map(SessaoResponse::publica).toList();
+        return sessoes.findByEventoIdAndInternaOrderByInicioAscLocalAsc(eventoId, false).stream()
+            .map(SessaoResponse::publica).toList();
     }
 
-    /** Visão da equipe: inclui observações internas e os ids das sessões em conflito de sala. */
+    /**
+     * Visão da equipe de uma das duas listas: a programação pública (interna=false) ou a interna.
+     * Conflitos de sala são checados contra as duas listas: montagem e palestra na mesma sala também colidem.
+     */
     @Transactional(readOnly = true)
-    public List<SessaoResponse> daEquipe(Integer eventoId) {
+    public List<SessaoResponse> daEquipe(Integer eventoId, boolean interna) {
         autorizacao.exigirMembro(eventoId);
         List<Sessao> todas = sessoes.findByEventoIdOrderByInicioAscLocalAsc(eventoId);
         return todas.stream()
+            .filter(s -> s.isInterna() == interna)
             .map(s -> SessaoResponse.daEquipe(s, todas.stream().filter(s::conflitaCom).map(Sessao::getId).toList()))
             .toList();
     }
@@ -50,6 +55,7 @@ public class SessaoService {
             .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado"));
         Sessao sessao = new Sessao();
         sessao.setEvento(evento);
+        sessao.setInterna(Boolean.TRUE.equals(pedido.interna()));
         aplicar(sessao, pedido, evento);
         sessoes.save(sessao);
         return comConflitos(sessao);
@@ -84,7 +90,8 @@ public class SessaoService {
     private void aplicar(Sessao sessao, SessaoRequest pedido, Evento evento) {
         var primeiroDia = evento.getDataInicio().toLocalDate().atStartOfDay();
         var fimDoUltimoDia = evento.getDataFim().toLocalDate().atTime(LocalTime.MAX);
-        if (pedido.inicio().isBefore(primeiroDia) || pedido.fim().isAfter(fimDoUltimoDia)) {
+        // A programação interna pode cair fora dos dias do evento (montagem na véspera, desmontagem depois).
+        if (!sessao.isInterna() && (pedido.inicio().isBefore(primeiroDia) || pedido.fim().isAfter(fimDoUltimoDia))) {
             throw new RegraDeNegocioException("A atividade precisa acontecer dentro dos dias do evento");
         }
         sessao.setTitulo(pedido.titulo().trim());

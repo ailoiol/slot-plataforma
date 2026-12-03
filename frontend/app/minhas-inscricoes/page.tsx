@@ -119,6 +119,9 @@ export default function MinhasInscricoesPage() {
                   {g.canceladas.map((i) => (
                     <li key={i.id} className="py-3 text-tinta-2">
                       <span className="text-tinta line-through decoration-tinta-3">{i.nomeParticipante}</span>
+                      {i.motivoCancelamento && (
+                        <span className="mt-0.5 block text-[15px]">Cancelada pela organização: {i.motivoCancelamento}</span>
+                      )}
                     </li>
                   ))}
                 </ul>

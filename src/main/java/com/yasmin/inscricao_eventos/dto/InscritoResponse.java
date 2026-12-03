@@ -9,11 +9,11 @@ public record InscritoResponse(
     Integer id, String status, LocalDateTime criadoEm,
     String nomeParticipante, String cpfParticipante, String telefoneParticipante,
     PessoaResumo responsavel, String emailResponsavel,
-    Map<Integer, String> respostas
+    Map<Integer, String> respostas, String motivoCancelamento
 ) {
     public static InscritoResponse de(Inscricao i, Map<Integer, String> respostas) {
         return new InscritoResponse(i.getId(), i.getStatus(), i.getCriadoEm(),
             i.getNomeParticipante(), i.getCpfParticipante(), i.getTelefoneParticipante(),
-            PessoaResumo.de(i.getResponsavel()), i.getResponsavel().getEmail(), respostas);
+            PessoaResumo.de(i.getResponsavel()), i.getResponsavel().getEmail(), respostas, i.getMotivoCancelamento());
     }
 }

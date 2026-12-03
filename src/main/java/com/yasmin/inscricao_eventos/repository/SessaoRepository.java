@@ -7,5 +7,6 @@ import java.util.Optional;
 
 public interface SessaoRepository extends JpaRepository<Sessao, Integer> {
     List<Sessao> findByEventoIdOrderByInicioAscLocalAsc(Integer eventoId);
+    List<Sessao> findByEventoIdAndInternaOrderByInicioAscLocalAsc(Integer eventoId, boolean interna);
     Optional<Sessao> findByIdAndEventoId(Integer id, Integer eventoId);
 }

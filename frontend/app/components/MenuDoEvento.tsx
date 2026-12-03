@@ -10,13 +10,15 @@ export default function MenuDoEvento({ eventoId, slug }: { eventoId: number; slu
   const itens = [
     { href: `${base}/inscricoes`, rotulo: "Inscritos" },
     { href: `${base}/programacao`, rotulo: "Programação" },
-    { href: `${base}/equipe`, rotulo: "Equipe" },
+    { href: `${base}/programacao-interna`, rotulo: "Programação interna" },
+    { href: `${base}/equipes`, rotulo: "Equipes" },
+    { href: `${base}/equipe`, rotulo: "Organização" },
     { href: `${base}/editar`, rotulo: "Configurações" },
   ];
   return (
     <nav aria-label="Seções do evento" className="mb-6 flex flex-wrap gap-1 border-b border-linha">
       {itens.map((item) => {
-        const ativo = caminho.startsWith(item.href);
+        const ativo = caminho === item.href || caminho.startsWith(item.href + "/");
         return (
           <Link
             key={item.href}

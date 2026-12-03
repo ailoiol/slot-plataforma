@@ -51,7 +51,7 @@ export default function Cabecalho() {
             Minhas inscrições
           </ItemMenu>
         )}
-        {podeGerenciarEventos(usuario) && (
+        {(podeGerenciarEventos(usuario) || usuario?.membroDeEquipe) && (
           <ItemMenu href="/organizador/eventos" icone={Users}>
             Equipe
           </ItemMenu>
